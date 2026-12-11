@@ -32,3 +32,4 @@ tr.cl{cursor:pointer}tr.cl:hover td{background:rgba(255,255,255,.22)}td input{wi
 @media(max-width:700px){.g4{grid-template-columns:1fr 1fr}.prof,.g2{grid-template-columns:1fr}.ff{grid-template-columns:1fr}.logo{font-size:16px}
 .pills{position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(60,30,140,.85);backdrop-filter:blur(16px);padding:8px 8px calc(8px + env(safe-area-inset-bottom));justify-content:space-around;margin:0}h1{font-size:24px}}
 .fl{cursor:pointer;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.14);border:1px solid var(--bd)}
+input[data-s].dirty{background:rgba(255,214,102,.28);border-color:#ffd666}input[data-s].bad{background:rgba(255,107,107,.3);border-color:#ff6b6b}input[data-s]{width:58px;padding:6px 2px}
