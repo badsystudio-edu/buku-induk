@@ -2,7 +2,7 @@
 'use strict';
 const URL_ = (window.APP_CONFIG || {}).GAS_URL || '', $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
-const BACA = { 'auth.boot':1,'dash.data':1,'siswa.list':1,'siswa.get':1,'ujian.get':1,'foto.get':1,'nilai.get':1,'user.list':1,'apikey.list':1,'log.list':1 };
+const BACA = { 'auth.boot':1,'lengkap.data':1,'dash.data':1,'siswa.list':1,'siswa.get':1,'ujian.get':1,'foto.get':1,'nilai.get':1,'user.list':1,'apikey.list':1,'log.list':1 };
 let tok = localStorage.getItem('bi_tok') || '', BOOT = null, C = {}, seq = 0, busy = 0, HS = { q:'', kelas:'', status:'', kl:'7', sm:'1', th:'' };
 try { C = JSON.parse(sessionStorage.getItem('bi_c') || '{}'); Object.keys(C).forEach(k => C[k].t = 0); } catch (e) {}
 const keep = () => { try { sessionStorage.setItem('bi_c', JSON.stringify(C)); } catch (e) {} };
@@ -50,15 +50,15 @@ const tw = (h, rows) => '<div class="tw"><table><thead><tr>' + h.map(x => '<th>'
 
 const V = {
   async dash() {
-    const d = await Q('dash.data');
+    const [d, lk] = await Promise.all([Q('dash.data'), Q('lengkap.data').catch(() => null)]);
     const mx = Math.max(1, ...Object.values(d.kelas)), ks = Object.keys(d.kelas).sort();
     return '<h1>Dashboard</h1><div class="grid g4">' + stat('Siswa aktif', d.aktif, 'ac') + stat('Laki-laki', d.L) + stat('Perempuan', d.P) + stat('Kelengkapan data', d.kelengkapan + '%', 'wh') + '</div>' +
       '<div class="grid g2" style="margin-top:12px"><div class="card"><h2>Siswa per kelas</h2><div class="bars">' + (ks.length ? ks.map(k => '<div><i style="height:' + Math.round(d.kelas[k] / mx * 110) + 'px"></i>' + d.kelas[k] + '<br>Kelas ' + esc(k) + '</div>').join('') : '<span class="mut">Belum ada data.</span>') + '</div></div>' +
-      '<div class="card"><h2>Ringkasan status</h2><p>Pindah: <b>' + d.pindah + '</b> · Lulus: <b>' + d.lulus + '</b> · Total tercatat: <b>' + d.total + '</b></p></div></div>';
+      '<div class="card"><h2>Ringkasan status</h2><p>Pindah: <b>' + d.pindah + '</b> · Lulus: <b>' + d.lulus + '</b> · Total tercatat: <b>' + d.total + '</b></p></div></div>' + lkCard(lk);
   },
   async siswa() {
     const l = await Q('siswa.list');
-    return '<h1>Data Siswa</h1><div class="tools"><input id="q" placeholder="Cari nama / nomor induk / NISN" value="' + esc(HS.q) + '"><select id="fk"><option value="">Semua kelas</option>' + ['7','8','9'].map(k => '<option ' + (HS.kelas === k ? 'selected' : '') + '>' + k + '</option>').join('') + '</select><select id="fa"><option value="">Semua angkatan</option>' + [...new Set(l.map(s => s.tahun_masuk).filter(Boolean))].sort().reverse().map(k => '<option ' + (HS.angk === k ? 'selected' : '') + '>' + k + '</option>').join('') + '</select><select id="fs"><option value="">Semua status</option>' + ['aktif','pindah','lulus','putus sekolah'].map(k => '<option ' + (HS.status === k ? 'selected' : '') + '>' + k + '</option>').join('') + '</select><button class="pr" data-a="baru">+ Siswa</button>' + (BOOT.me.peran === 'admin' ? '<button data-a="impor">Impor CSV</button><button data-a="legerMenu">Impor Leger Excel</button>' : '') + '<button data-a="pdfKelas">Cetak PDF terpisah</button><button data-a="pdfGabung">Cetak PDF gabungan</button><button data-a="xls">Unduh Excel</button></div>' +
+    return '<h1>Data Siswa</h1><div class="tools"><input id="q" placeholder="Cari nama / nomor induk / NISN" value="' + esc(HS.q) + '"><select id="fk"><option value="">Semua kelas</option>' + ['7','8','9'].map(k => '<option ' + (HS.kelas === k ? 'selected' : '') + '>' + k + '</option>').join('') + '</select><select id="fa"><option value="">Semua angkatan</option>' + [...new Set(l.map(s => s.tahun_masuk).filter(Boolean))].sort().reverse().map(k => '<option ' + (HS.angk === k ? 'selected' : '') + '>' + k + '</option>').join('') + '</select><select id="fs"><option value="">Semua status</option>' + ['aktif','pindah','lulus','putus sekolah'].map(k => '<option ' + (HS.status === k ? 'selected' : '') + '>' + k + '</option>').join('') + '</select><button class="pr" data-a="baru">+ Siswa</button><button data-a="cepat">+ Cepat</button>' + (BOOT.me.peran === 'admin' ? '<button data-a="impor">Impor CSV</button><button data-a="legerMenu">Impor Leger Excel</button>' : '') + '<button data-a="pdfKelas">Cetak PDF terpisah</button><button data-a="pdfGabung">Cetak PDF gabungan</button><button data-a="xls">Unduh Excel</button></div>' +
       '<div id="tb">' + tabelSiswa(l) + '</div>';
   },
   async prof(id) {
@@ -303,6 +303,22 @@ document.addEventListener('click', async e => { const el = e.target.closest('[da
     for (let i = 0; i < n; i++) { $('#modal').innerHTML = '<div class="mb"><h2>Menyusun PDF gabungan…</h2><p>Berkas ' + (i + 1) + ' dari ' + n + ' (' + ls.length + ' siswa seluruhnya)</p></div>'; const r = await api('cetak.gabung', { ids:ls.slice(i * per, (i + 1) * per).map(s => s.id), nama:label + (n > 1 ? ' (bagian ' + (i + 1) + ' dari ' + n + ')' : '') }); hasil.push({ nama:r.nama + ' — ' + r.n + ' siswa', url:r.url }); }
     linkPdf(hasil, n);
   } catch (x) { $('#modal').hidden = true; toast(x.message || 'Gagal menyusun PDF.', 'er'); } });
+
+// ===== Tambah siswa cepat & kartu data belum lengkap =====
+const lkCard = lk => !lk ? '' : !lk.total ? '' : (lk.lengkap === lk.total ? '<div class="card" style="margin-top:12px"><h2>Kelengkapan data</h2><p>✓ Semua data inti siswa aktif sudah lengkap.' + (lk.tanpaFoto ? ' <span class="mut">Belum ada foto: ' + lk.tanpaFoto + ' siswa.</span>' : '') + '</p></div>' :
+  '<div class="card" style="margin-top:12px"><h2>Data belum lengkap</h2><p class="mut">' + (lk.total - lk.lengkap) + ' dari ' + lk.total + ' siswa aktif perlu dilengkapi. Klik baris untuk membuka profilnya.</p><div class="tools">' + lk.ringkas.map(r => '<span class="tag">' + esc(r.k) + ' kosong: ' + r.n + '</span>').join('') + (lk.tanpaFoto ? '<span class="mut">Belum ada foto: ' + lk.tanpaFoto + ' siswa (tidak dihitung)</span>' : '') + '</div>' +
+  tw(['Nama', 'No. Induk', 'Kelas', 'Yang kurang'], lk.daftar.map(s => '<tr class="cl" data-a="buka" data-id="' + s.id + '"><td>' + esc(s.nama) + '</td><td>' + esc(s.induk) + '</td><td>' + esc(s.kelas) + '</td><td>' + s.kurang.map(x => '<span class="tag">' + esc(x) + '</span>').join(' ') + '</td></tr>').join('')) + (lk.sisa ? '<p class="mut">+' + lk.sisa + ' siswa lainnya.</p>' : '') + '</div>');
+function formCepat() { const y = (/^(\d{4})/.exec((BOOT.tp || {}).aktif || '') || [])[1] || ''; $('#modal').hidden = false;
+  $('#modal').innerHTML = '<div class="mb" id="qa"><h2>Tambah siswa cepat</h2><p class="mut">Cukup kolom ini dulu; data lain dilengkapi belakangan (lihat daftar “Data belum lengkap” di Dashboard). Tekan <b>Enter</b> untuk menyimpan lalu lanjut ke siswa berikutnya. Kelas dihitung otomatis dari tahun masuk.</p><div class="ff"><label>Nomor induk *<input id="qi" autocomplete="off" inputmode="numeric"></label><label>Nama lengkap *<input id="qn" autocomplete="off"></label><label>Jenis kelamin *<select id="qj"><option>L</option><option>P</option></select></label><label>Tahun masuk *<input id="qt" inputmode="numeric" maxlength="4" value="' + esc(y) + '"></label><label>NISN (boleh kosong)<input id="qs" autocomplete="off" inputmode="numeric" maxlength="10"></label></div><p id="fe" style="color:#ffb4b4"></p><div id="qh" class="mut" style="max-height:150px;overflow:auto"></div><p><button class="pr" data-a="cepatSimpan">Simpan &amp; tambah lagi</button> <button data-a="cepatTutup">Selesai</button></p></div>';
+  setTimeout(() => { const i = $('#qi'); if (i) i.focus(); }, 50); }
+document.addEventListener('click', async e => { const el = e.target.closest('[data-a]'); if (!el) return; const a = el.dataset.a;
+  if (a === 'cepat') formCepat();
+  else if (a === 'cepatTutup') { $('#modal').hidden = true; BOOT = null; render(true); }
+  else if (a === 'cepatSimpan') { const g = id => $(id).value.trim(), fe = $('#fe'); fe.textContent = ''; el.disabled = true;
+    try { const r = await T('siswa.cepat', { nomor_induk:g('#qi'), nama_lengkap:g('#qn'), jenis_kelamin:g('#qj'), tahun_masuk:g('#qt'), nisn:g('#qs') });
+      $('#qh').insertAdjacentHTML('afterbegin', '<div>✓ ' + esc(r.nama) + ' — kelas ' + r.kelas + ', ' + esc(r.status) + '</div>'); ['#qi', '#qn', '#qs'].forEach(i => $(i).value = ''); $('#qi').focus(); }
+    catch (x) { fe.textContent = x.message || 'Gagal menyimpan.'; } finally { el.disabled = false; } } });
+document.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Enter' && t.closest && t.closest('#qa') && t.tagName !== 'BUTTON') { e.preventDefault(); const b = $('[data-a=cepatSimpan]'); if (b && !b.disabled) b.click(); } });
 window.addEventListener('hashchange', async () => { await simpanOtomatis(); render(); });
 if (tok) fetch(URL_ + '?w=app', { mode:'no-cors' }).catch(() => {});
 render();
